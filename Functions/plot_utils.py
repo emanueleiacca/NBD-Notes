@@ -328,3 +328,41 @@ def plot_filter_response(freqs, H, title: str = "Filter Frequency Response",
     ax.axhline(1, color="gray", linewidth=0.5, linestyle="--")
     ax.axhline(0, color="gray", linewidth=0.5)
     return ax
+
+
+# ---------------------------------------------------------------------------
+# Sampling / quantization helpers
+# ---------------------------------------------------------------------------
+
+def plot_sampling(t, x, t_s, x_s,
+                  title: str = "Continuous vs Sampled",
+                  figsize: Tuple[float, float] = (10, 4)) -> Axes:
+    """Overlay continuous signal with its samples."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.plot(t, x, color="#2196F3", linewidth=1.5, alpha=0.6, label="Continuous")
+    mk, sl, bl = ax.stem(t_s, x_s, linefmt="#E91E63", markerfmt="o", basefmt="gray",
+                          label="Samples")
+    mk.set_color("#E91E63")
+    sl.set_color("#E91E63")
+    mk.set_markersize(5)
+    ax.set_title(title, fontsize=13, fontweight="bold")
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Amplitude")
+    ax.legend()
+    return ax
+
+
+def plot_quantization(t, x_orig, x_quant,
+                      title: str = "Original vs Quantized",
+                      figsize: Tuple[float, float] = (10, 4)) -> Axes:
+    """Plot original and quantized signals overlaid."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.plot(t, x_orig, color="#2196F3", linewidth=1.5, alpha=0.5, label="Original")
+    ax.step(t, x_quant, color="#FF5722", linewidth=1.5, where="mid", label="Quantized")
+    ax.set_title(title, fontsize=13, fontweight="bold")
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Amplitude")
+    ax.legend()
+    return ax
