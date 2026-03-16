@@ -1,0 +1,409 @@
+"""
+Signal generation utilities for the Signal Processing study notebooks.
+All functions are educational — clarity over performance.
+"""
+
+import numpy as np
+from typing import Tuple, Optional
+
+
+# ---------------------------------------------------------------------------
+# Time axes
+# ---------------------------------------------------------------------------
+
+def time_axis(duration: float = 1.0, fs: float = 1000.0,
+              start: float = 0.0) -> np.ndarray:
+    """Create a continuous-style time vector.
+
+    Parameters
+    ----------
+    duration : total length in seconds
+    fs       : sampling rate (samples per second)
+    start    : starting time
+
+    Returns
+    -------
+    t : 1-D array of time values
+    """
+    return np.arange(start, start + duration, 1.0 / fs)
+
+
+def discrete_time_axis(N: int, start: int = 0) -> np.ndarray:
+    """Create a discrete integer time index n = start, start+1, ..., start+N-1."""
+    return np.arange(start, start + N)
+
+
+# ---------------------------------------------------------------------------
+# Basic signals — continuous time
+# ---------------------------------------------------------------------------
+
+def sine_wave(t: np.ndarray, freq: float = 1.0,
+              amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x(t) = amp * sin(2π·freq·t + phase)"""
+    return amp * np.sin(2 * np.pi * freq * t + phase)
+
+
+def cosine_wave(t: np.ndarray, freq: float = 1.0,
+                amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x(t) = amp * cos(2π·freq·t + phase)"""
+    return amp * np.cos(2 * np.pi * freq * t + phase)
+
+
+def complex_exponential(t: np.ndarray, freq: float = 1.0,
+                        amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x(t) = amp * exp(j·(2π·freq·t + phase))"""
+    return amp * np.exp(1j * (2 * np.pi * freq * t + phase))
+
+
+def real_exponential(t: np.ndarray, rate: float = -1.0,
+                     amp: float = 1.0) -> np.ndarray:
+    """x(t) = amp * exp(rate·t)  — decaying if rate < 0."""
+    return amp * np.exp(rate * t)
+
+
+def unit_step(t: np.ndarray) -> np.ndarray:
+    """u(t) = 1 for t >= 0, else 0."""
+    return np.where(t >= 0, 1.0, 0.0)
+
+
+def unit_impulse_ct(t: np.ndarray, width: float = 0.01) -> np.ndarray:
+    """Approximate continuous-time impulse (narrow rectangular pulse with unit area).
+
+    Parameters
+    ----------
+    t     : time vector
+    width : half-width of the rectangular pulse
+    """
+    dt = t[1] - t[0] if len(t) > 1 else 1.0
+    pulse = np.where(np.abs(t) <= width, 1.0 / (2 * width), 0.0)
+    return pulse
+
+
+def rect_pulse(t: np.ndarray, width: float = 1.0,
+               amp: float = 1.0) -> np.ndarray:
+    """Rectangular pulse: amp for |t| <= width/2, else 0."""
+    return np.where(np.abs(t) <= width / 2, amp, 0.0)
+
+
+def sinc_signal(t: np.ndarray) -> np.ndarray:
+    """sinc(t) = sin(πt) / (πt), with sinc(0) = 1."""
+    return np.sinc(t)  # numpy's sinc already includes the π factor
+
+
+# ---------------------------------------------------------------------------
+# Basic signals — discrete time
+# ---------------------------------------------------------------------------
+
+def discrete_sine(n: np.ndarray, omega: float = np.pi / 4,
+                  amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x[n] = amp * sin(ω·n + phase), where ω is digital frequency in rad/sample."""
+    return amp * np.sin(omega * n + phase)
+
+
+def discrete_cosine(n: np.ndarray, omega: float = np.pi / 4,
+                    amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x[n] = amp * cos(ω·n + phase)."""
+    return amp * np.cos(omega * n + phase)
+
+
+def discrete_complex_exp(n: np.ndarray, omega: float = np.pi / 4,
+                         amp: float = 1.0, phase: float = 0.0) -> np.ndarray:
+    """x[n] = amp * exp(j·(ω·n + phase))."""
+    return amp * np.exp(1j * (omega * n + phase))
+
+
+def unit_impulse_dt(n: np.ndarray) -> np.ndarray:
+    """δ[n] = 1 for n == 0, else 0."""
+    return np.where(n == 0, 1.0, 0.0)
+
+
+def unit_step_dt(n: np.ndarray) -> np.ndarray:
+    """u[n] = 1 for n >= 0, else 0."""
+    return np.where(n >= 0, 1.0, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Signal operations
+# ---------------------------------------------------------------------------
+
+def time_shift(t: np.ndarray, x: np.ndarray,
+               shift: float) -> Tuple[np.ndarray, np.ndarray]:
+    """Shift a signal by `shift` units.  Returns new (t_shifted, x) pair."""
+    return t + shift, x
+
+
+def time_scale(t: np.ndarray, x_func, factor: float,
+               **kwargs) -> Tuple[np.ndarray, np.ndarray]:
+    """Scale time by `factor`.  x_func is a callable that generates x from t.
+
+    factor > 1  → compression (faster)
+    0 < factor < 1 → expansion (slower)
+    """
+    t_new = t / factor
+    return t_new, x_func(t * factor, **kwargs)
+
+
+def time_reverse(t: np.ndarray, x: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """x(-t): flip signal about t = 0."""
+    return -t[::-1], x[::-1]
+
+
+# ---------------------------------------------------------------------------
+# Energy and power
+# ---------------------------------------------------------------------------
+
+def signal_energy_ct(t: np.ndarray, x: np.ndarray) -> float:
+    """Approximate energy of a continuous-time signal via trapezoidal integration.
+    E = ∫ |x(t)|² dt
+    """
+    return float(np.trapezoid(np.abs(x) ** 2, t))
+
+
+def signal_energy_dt(x: np.ndarray) -> float:
+    """Energy of a discrete-time signal.  E = Σ |x[n]|²"""
+    return float(np.sum(np.abs(x) ** 2))
+
+
+def signal_power_ct(t: np.ndarray, x: np.ndarray) -> float:
+    """Average power of a continuous-time signal.
+    P = (1/T) ∫ |x(t)|² dt  over the given interval.
+    """
+    T = t[-1] - t[0]
+    if T == 0:
+        return 0.0
+    return signal_energy_ct(t, x) / T
+
+
+def signal_power_dt(x: np.ndarray) -> float:
+    """Average power of a discrete-time signal.  P = (1/N) Σ |x[n]|²"""
+    N = len(x)
+    if N == 0:
+        return 0.0
+    return signal_energy_dt(x) / N
+
+
+# ---------------------------------------------------------------------------
+# LTI system helpers
+# ---------------------------------------------------------------------------
+
+def check_linearity(system_func, t: np.ndarray,
+                    x1: np.ndarray, x2: np.ndarray,
+                    a: float = 2.0, b: float = 3.0) -> dict:
+    """Test whether a system_func is linear by checking superposition.
+
+    Compares system(a·x1 + b·x2) with a·system(x1) + b·system(x2).
+    Returns dict with both outputs and the max absolute error.
+    """
+    y1 = system_func(t, x1)
+    y2 = system_func(t, x2)
+    y_combined_input = system_func(t, a * x1 + b * x2)
+    y_combined_output = a * y1 + b * y2
+    error = np.max(np.abs(y_combined_input - y_combined_output))
+    return {
+        "y_combined_input": y_combined_input,
+        "y_combined_output": y_combined_output,
+        "error": error,
+        "is_linear": error < 1e-10,
+    }
+
+
+def check_time_invariance(system_func, t: np.ndarray,
+                          x_func, shift: float,
+                          **kwargs) -> dict:
+    """Test whether a system_func is time-invariant.
+
+    Compares system(x(t - t0)) with y(t - t0) where y = system(x(t)).
+    x_func must be a callable: x_func(t, **kwargs) -> array.
+    """
+    dt = t[1] - t[0]
+    x_original = x_func(t, **kwargs)
+    y_original = system_func(t, x_original)
+
+    x_shifted = x_func(t - shift, **kwargs)
+    y_from_shifted = system_func(t, x_shifted)
+
+    shift_samples = int(round(shift / dt))
+    y_shifted = np.roll(y_original, shift_samples)
+    # Zero out the rolled-in region for a fair comparison
+    if shift_samples > 0:
+        y_shifted[:shift_samples] = 0
+        y_from_shifted[:shift_samples] = 0
+    elif shift_samples < 0:
+        y_shifted[shift_samples:] = 0
+        y_from_shifted[shift_samples:] = 0
+
+    valid = slice(abs(shift_samples) + 10, len(t) - abs(shift_samples) - 10)
+    error = np.max(np.abs(y_from_shifted[valid] - y_shifted[valid]))
+    return {
+        "y_from_shifted_input": y_from_shifted,
+        "y_original_shifted": y_shifted,
+        "error": error,
+        "is_time_invariant": error < 1e-6,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Convolution
+# ---------------------------------------------------------------------------
+
+def convolve_ct(t: np.ndarray, x: np.ndarray,
+                h: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Continuous-time convolution via numerical integration.
+
+    Returns (t_out, y) where t_out has length len(t) + len(h) - 1
+    and is aligned so that the result starts at 2*t[0].
+    """
+    dt = t[1] - t[0]
+    y = np.convolve(x, h) * dt
+    t_out = np.arange(len(y)) * dt + 2 * t[0]
+    return t_out, y
+
+
+def convolve_step_by_step(x: np.ndarray, h: np.ndarray,
+                          t_eval: int) -> dict:
+    """Show the intermediate steps of convolution at one output time index.
+
+    For educational use: returns the flipped h, shifted h, product, and area.
+    All signals are defined on integer indices starting at 0.
+    """
+    N = len(x)
+    M = len(h)
+    h_flipped = h[::-1]
+
+    # Pad to allow shifting
+    pad = M - 1
+    x_padded = np.concatenate([np.zeros(pad), x, np.zeros(pad)])
+    h_shifted = np.zeros_like(x_padded)
+
+    start = t_eval
+    end = start + M
+    if 0 <= start and end <= len(x_padded):
+        h_shifted[start:end] = h_flipped
+
+    product = x_padded * h_shifted
+    area = np.sum(product)
+
+    return {
+        "x_padded": x_padded,
+        "h_shifted": h_shifted,
+        "product": product,
+        "output_value": area,
+        "indices": np.arange(len(x_padded)) - pad,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Fourier helpers (educational, not production FFT)
+# ---------------------------------------------------------------------------
+
+def fourier_transform_ct(t: np.ndarray, x: np.ndarray,
+                         freqs: Optional[np.ndarray] = None
+                         ) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute the continuous-time Fourier Transform numerically.
+
+    X(f) = ∫ x(t) e^{-j2πft} dt   (approximated via trapezoidal rule)
+
+    Parameters
+    ----------
+    t     : time vector
+    x     : signal values
+    freqs : frequency vector (Hz). If None, auto-generated.
+
+    Returns
+    -------
+    freqs, X : frequency vector and complex spectrum
+    """
+    dt = t[1] - t[0]
+    if freqs is None:
+        N = len(t)
+        freqs = np.fft.fftshift(np.fft.fftfreq(N, dt))
+    X = np.array([np.trapezoid(x * np.exp(-1j * 2 * np.pi * f * t), t)
+                  for f in freqs])
+    return freqs, X
+
+
+def fourier_transform_fft(x: np.ndarray, fs: float
+                          ) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute the Fourier Transform using FFT (fast, practical).
+
+    Returns (freqs, X_magnitude) with frequencies in Hz.
+    """
+    N = len(x)
+    X = np.fft.fft(x) / N
+    freqs = np.fft.fftfreq(N, 1 / fs)
+    # Shift to centre zero-frequency
+    return np.fft.fftshift(freqs), np.fft.fftshift(X)
+
+
+def inverse_fft(X: np.ndarray, N: int) -> np.ndarray:
+    """Inverse FFT: spectrum → time signal."""
+    return np.real(np.fft.ifft(np.fft.ifftshift(X) * N))
+
+
+def compute_spectrogram(x: np.ndarray, fs: float,
+                        window_size: int = 256,
+                        hop_size: int = 64) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute a simple spectrogram (magnitude STFT).
+
+    Returns (times, freqs, S) where S is the magnitude matrix.
+    """
+    n_windows = (len(x) - window_size) // hop_size + 1
+    freqs = np.fft.rfftfreq(window_size, 1 / fs)
+    times = np.arange(n_windows) * hop_size / fs
+    S = np.zeros((len(freqs), n_windows))
+
+    window = np.hanning(window_size)
+    for i in range(n_windows):
+        start = i * hop_size
+        segment = x[start:start + window_size] * window
+        S[:, i] = np.abs(np.fft.rfft(segment)) / window_size
+
+    return times, freqs, S
+
+
+# ---------------------------------------------------------------------------
+# Filtering helpers
+# ---------------------------------------------------------------------------
+
+def ideal_lowpass_impulse(t: np.ndarray, cutoff: float) -> np.ndarray:
+    """Impulse response of an ideal low-pass filter: 2·fc·sinc(2·fc·t)."""
+    return 2 * cutoff * np.sinc(2 * cutoff * t)
+
+
+def apply_frequency_filter(x: np.ndarray, fs: float,
+                           low: Optional[float] = None,
+                           high: Optional[float] = None) -> np.ndarray:
+    """Apply an ideal brick-wall frequency filter via FFT.
+
+    Parameters
+    ----------
+    low  : lower cutoff in Hz (None = no lower bound = low-pass)
+    high : upper cutoff in Hz (None = no upper bound = high-pass)
+    """
+    N = len(x)
+    X = np.fft.fft(x)
+    freqs = np.fft.fftfreq(N, 1 / fs)
+
+    mask = np.ones(N, dtype=bool)
+    if high is not None:
+        mask &= np.abs(freqs) <= high
+    if low is not None:
+        mask &= np.abs(freqs) >= low
+
+    X_filtered = X * mask
+    return np.real(np.fft.ifft(X_filtered))
+
+
+def build_harmonic_signal(t: np.ndarray, fundamental: float,
+                          amplitudes: list,
+                          phases: Optional[list] = None) -> np.ndarray:
+    """Build a signal from a fundamental + harmonics.
+
+    amplitudes[0] → fundamental, amplitudes[1] → 2nd harmonic, etc.
+    """
+    if phases is None:
+        phases = [0.0] * len(amplitudes)
+    x = np.zeros_like(t)
+    for k, (amp, phi) in enumerate(zip(amplitudes, phases), start=1):
+        x += amp * np.sin(2 * np.pi * k * fundamental * t + phi)
+    return x
