@@ -407,3 +407,115 @@ def build_harmonic_signal(t: np.ndarray, fundamental: float,
     for k, (amp, phi) in enumerate(zip(amplitudes, phases), start=1):
         x += amp * np.sin(2 * np.pi * k * fundamental * t + phi)
     return x
+
+
+# ---------------------------------------------------------------------------
+# Windowing
+# ---------------------------------------------------------------------------
+
+def apply_window(x: np.ndarray, window_type: str = "hann") -> np.ndarray:
+    """Apply a window function to a signal.
+
+    Supported types: 'rect', 'hann', 'hamming', 'blackman'.
+    """
+    N = len(x)
+    windows = {
+        "rect": np.ones(N),
+        "hann": np.hanning(N),
+        "hamming": np.hamming(N),
+        "blackman": np.blackman(N),
+    }
+    w = windows.get(window_type, np.ones(N))
+    return x * w
+
+
+# ---------------------------------------------------------------------------
+# Periodic signals
+# ---------------------------------------------------------------------------
+
+def periodic_pulse_train(t: np.ndarray, period: float,
+                         pulse_width: float,
+                         amp: float = 1.0) -> np.ndarray:
+    """Generate a periodic rectangular pulse train.
+
+    Parameters
+    ----------
+    t           : time vector
+    period      : repetition period T (seconds)
+    pulse_width : width of each pulse (seconds)
+    amp         : pulse amplitude
+    """
+    phase = np.mod(t, period)
+    return np.where(phase < pulse_width, amp, 0.0)
+
+
+def square_wave(t: np.ndarray, freq: float = 1.0,
+                amp: float = 1.0) -> np.ndarray:
+    """Square wave: 50% duty cycle at the given frequency."""
+    return amp * np.sign(np.sin(2 * np.pi * freq * t))
+
+
+# ---------------------------------------------------------------------------
+# Sampling and quantization
+# ---------------------------------------------------------------------------
+
+def sample_signal(t: np.ndarray, x: np.ndarray,
+                  fs_new: float) -> Tuple[np.ndarray, np.ndarray]:
+    """Down-sample a continuous signal to a new sampling rate.
+
+    Parameters
+    ----------
+    t      : original dense time vector
+    x      : original signal values
+    fs_new : desired sampling frequency (Hz)
+
+    Returns
+    -------
+    t_sampled, x_sampled
+    """
+    dt_new = 1.0 / fs_new
+    t_sampled = np.arange(t[0], t[-1], dt_new)
+    x_sampled = np.interp(t_sampled, t, x)
+    return t_sampled, x_sampled
+
+
+def quantize_signal(x: np.ndarray, n_bits: int = 8) -> np.ndarray:
+    """Quantize a signal to a given bit depth.
+
+    Maps the signal range to 2^n_bits discrete levels.
+    """
+    n_levels = 2 ** n_bits
+    x_min, x_max = np.min(x), np.max(x)
+    if x_max == x_min:
+        return x.copy()
+    step = (x_max - x_min) / n_levels
+    x_q = np.round((x - x_min) / step) * step + x_min
+    return x_q
+
+
+def sinc_reconstruct(t_samples: np.ndarray, x_samples: np.ndarray,
+                     t_reconstruct: np.ndarray) -> np.ndarray:
+    """Reconstruct a continuous signal from samples using sinc interpolation.
+
+    Parameters
+    ----------
+    t_samples      : sample time instants
+    x_samples      : sample values
+    t_reconstruct  : dense time vector for reconstruction
+    """
+    Ts = t_samples[1] - t_samples[0] if len(t_samples) > 1 else 1.0
+    x_rec = np.zeros_like(t_reconstruct)
+    for n, (ts, xs) in enumerate(zip(t_samples, x_samples)):
+        x_rec += xs * np.sinc((t_reconstruct - ts) / Ts)
+    return x_rec
+
+
+# ---------------------------------------------------------------------------
+# Noise generators
+# ---------------------------------------------------------------------------
+
+def white_noise(N: int, power: float = 1.0,
+                seed: Optional[int] = None) -> np.ndarray:
+    """Generate white Gaussian noise with a given power level."""
+    rng = np.random.default_rng(seed)
+    return np.sqrt(power) * rng.standard_normal(N)
