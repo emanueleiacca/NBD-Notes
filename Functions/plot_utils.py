@@ -366,3 +366,97 @@ def plot_quantization(t, x_orig, x_quant,
     ax.set_ylabel("Amplitude")
     ax.legend()
     return ax
+
+
+# ---------------------------------------------------------------------------
+# Frequency response plots
+# ---------------------------------------------------------------------------
+
+def plot_magnitude_phase_response(freqs, H,
+                                   title_prefix: str = "",
+                                   figsize: Tuple[float, float] = (12, 4)
+                                   ) -> Tuple[Axes, Axes]:
+    """Plot magnitude |H(f)| and phase ∠H(f) of a frequency response."""
+    apply_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize)
+
+    ax1.plot(freqs, np.abs(H), color="#9C27B0", linewidth=2)
+    ax1.set_title(f"{title_prefix}Magnitude |H(f)|", fontsize=13, fontweight="bold")
+    ax1.set_xlabel("Frequency (Hz)")
+    ax1.set_ylabel("|H(f)|")
+    ax1.axhline(0, color="gray", linewidth=0.5)
+
+    ax2.plot(freqs, np.angle(H), color="#4CAF50", linewidth=2)
+    ax2.set_title(f"{title_prefix}Phase ∠H(f)", fontsize=13, fontweight="bold")
+    ax2.set_xlabel("Frequency (Hz)")
+    ax2.set_ylabel("Phase (radians)")
+    ax2.set_yticks([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi])
+    ax2.set_yticklabels(["-π", "-π/2", "0", "π/2", "π"])
+
+    fig.tight_layout()
+    return ax1, ax2
+
+
+# ---------------------------------------------------------------------------
+# Line spectrum (periodic signals)
+# ---------------------------------------------------------------------------
+
+def plot_line_spectrum(harmonics, coeffs,
+                       title: str = "Line Spectrum",
+                       figsize: Tuple[float, float] = (10, 4)) -> Axes:
+    """Plot a discrete line spectrum |c_k| vs harmonic index."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=figsize)
+    magnitudes = np.abs(coeffs)
+    ax.stem(harmonics, magnitudes, linefmt="#9C27B0", markerfmt="o", basefmt="gray")
+    ax.set_title(title, fontsize=13, fontweight="bold")
+    ax.set_xlabel("Harmonic index k")
+    ax.set_ylabel("|c_k|")
+    ax.axhline(0, color="gray", linewidth=0.5)
+    return ax
+
+
+# ---------------------------------------------------------------------------
+# Feature map (1D CNN)
+# ---------------------------------------------------------------------------
+
+def plot_feature_map(x, kernel, feature_map,
+                     title: str = "1D Convolution (CNN-style)",
+                     figsize: Tuple[float, float] = (12, 8)):
+    """Plot input signal, kernel, and resulting feature map."""
+    apply_style()
+    fig, axes = plt.subplots(3, 1, figsize=figsize)
+
+    axes[0].plot(x, color="#2196F3", linewidth=2)
+    axes[0].set_title("Input Signal", fontweight="bold")
+    axes[0].set_ylabel("Amplitude")
+
+    axes[1].stem(range(len(kernel)), kernel, linefmt="#FF9800",
+                 markerfmt="o", basefmt="gray")
+    axes[1].set_title("Kernel (Filter Weights)", fontweight="bold")
+    axes[1].set_ylabel("Weight")
+
+    axes[2].plot(feature_map, color="#E91E63", linewidth=2)
+    axes[2].set_title("Feature Map (Output)", fontweight="bold")
+    axes[2].set_xlabel("Sample index")
+    axes[2].set_ylabel("Activation")
+
+    fig.tight_layout()
+    return axes
+
+
+def plot_fir_vs_iir(n, x, y_fir, y_iir,
+                    title: str = "FIR vs IIR Filter Comparison",
+                    figsize: Tuple[float, float] = (12, 4)):
+    """Compare FIR and IIR filter outputs."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.plot(n, x, color="#BDBDBD", linewidth=1, alpha=0.6, label="Input")
+    ax.plot(n, y_fir, color="#2196F3", linewidth=2, label="FIR output")
+    ax.plot(n, y_iir, color="#E91E63", linewidth=2, linestyle="--", label="IIR output")
+    ax.set_title(title, fontsize=13, fontweight="bold")
+    ax.set_xlabel("Sample index n")
+    ax.set_ylabel("Amplitude")
+    ax.legend()
+    fig.tight_layout()
+    return ax

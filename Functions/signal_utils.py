@@ -519,3 +519,181 @@ def white_noise(N: int, power: float = 1.0,
     """Generate white Gaussian noise with a given power level."""
     rng = np.random.default_rng(seed)
     return np.sqrt(power) * rng.standard_normal(N)
+
+
+# ---------------------------------------------------------------------------
+# Frequency response
+# ---------------------------------------------------------------------------
+
+def frequency_response(t: np.ndarray, h: np.ndarray,
+                       freqs: Optional[np.ndarray] = None
+                       ) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute the frequency response H(f) of an LTI system from its impulse response.
+
+    H(f) = ∫ h(t) e^{-j2πft} dt   (Fourier transform of h)
+
+    Parameters
+    ----------
+    t     : time vector
+    h     : impulse response values
+    freqs : frequency vector (Hz). If None, auto-generated via FFT.
+
+    Returns
+    -------
+    freqs, H : frequency vector and complex frequency response
+    """
+    return fourier_transform_ct(t, h, freqs)
+
+
+def frequency_response_fft(h: np.ndarray, fs: float
+                            ) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute frequency response using FFT (fast, practical).
+
+    Returns (freqs, H) with frequencies in Hz.
+    """
+    return fourier_transform_fft(h, fs)
+
+
+# ---------------------------------------------------------------------------
+# FIR / IIR filters
+# ---------------------------------------------------------------------------
+
+def fir_filter(x: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Apply a Finite Impulse Response (FIR) filter.
+
+    y[n] = Σ_k  b[k] · x[n - k]
+
+    Parameters
+    ----------
+    x : input signal
+    b : filter coefficients (impulse response)
+
+    Returns
+    -------
+    y : filtered output (same length as x)
+    """
+    y = np.convolve(x, b, mode="full")[:len(x)]
+    return y
+
+
+def iir_filter(x: np.ndarray, b: np.ndarray,
+               a: np.ndarray) -> np.ndarray:
+    """Apply an Infinite Impulse Response (IIR) filter (direct form I).
+
+    y[n] = Σ_k b[k]·x[n-k]  -  Σ_k a[k]·y[n-k]   (a[0] is ignored / assumed 1)
+
+    Parameters
+    ----------
+    x : input signal
+    b : feed-forward (numerator) coefficients
+    a : feed-back (denominator) coefficients, a[0] should be 1
+
+    Returns
+    -------
+    y : filtered output (same length as x)
+    """
+    N = len(x)
+    M_b = len(b)
+    M_a = len(a)
+    y = np.zeros(N)
+    for n in range(N):
+        # Feed-forward part
+        for k in range(M_b):
+            if n - k >= 0:
+                y[n] += b[k] * x[n - k]
+        # Feed-back part (skip a[0])
+        for k in range(1, M_a):
+            if n - k >= 0:
+                y[n] -= a[k] * y[n - k]
+    return y
+
+
+def moving_average(x: np.ndarray, window: int = 5) -> np.ndarray:
+    """Simple moving average filter (a basic FIR filter).
+
+    Parameters
+    ----------
+    x      : input signal
+    window : number of samples to average
+
+    Returns
+    -------
+    y : smoothed signal (same length as x)
+    """
+    b = np.ones(window) / window
+    return fir_filter(x, b)
+
+
+# ---------------------------------------------------------------------------
+# 1D convolution (CNN-style)
+# ---------------------------------------------------------------------------
+
+def conv1d(x: np.ndarray, kernel: np.ndarray,
+           stride: int = 1) -> np.ndarray:
+    """1D convolution as used in CNNs (cross-correlation, no flip).
+
+    Parameters
+    ----------
+    x      : input signal (1-D)
+    kernel : filter/kernel weights (1-D)
+    stride : step size between successive applications
+
+    Returns
+    -------
+    y : feature map (output)
+    """
+    K = len(kernel)
+    N = len(x)
+    out_len = (N - K) // stride + 1
+    y = np.zeros(out_len)
+    for i in range(out_len):
+        start = i * stride
+        y[i] = np.dot(x[start:start + K], kernel)
+    return y
+
+
+def fourier_series_coefficients(t: np.ndarray, x: np.ndarray,
+                                 period: float,
+                                 n_harmonics: int = 10
+                                 ) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute Fourier series coefficients of a periodic signal.
+
+    Parameters
+    ----------
+    t           : time vector (should cover at least one period)
+    x           : signal values
+    period      : fundamental period T
+    n_harmonics : number of harmonics to compute (0 to n_harmonics)
+
+    Returns
+    -------
+    harmonics : array of harmonic indices [0, 1, 2, ..., n_harmonics]
+    coeffs    : complex Fourier coefficients c_k
+    """
+    f0 = 1.0 / period
+    harmonics = np.arange(0, n_harmonics + 1)
+    coeffs = np.zeros(n_harmonics + 1, dtype=complex)
+    # Use one period of data
+    mask = (t >= t[0]) & (t < t[0] + period)
+    t_p = t[mask]
+    x_p = x[mask]
+    for k in harmonics:
+        integrand = x_p * np.exp(-1j * 2 * np.pi * k * f0 * t_p)
+        coeffs[k] = np.trapezoid(integrand, t_p) / period
+    return harmonics, coeffs
+
+
+def triangle_wave(t: np.ndarray, freq: float = 1.0,
+                  amp: float = 1.0) -> np.ndarray:
+    """Triangle wave at the given frequency."""
+    period = 1.0 / freq
+    phase = np.mod(t, period) / period
+    return amp * (4 * np.abs(phase - 0.5) - 1)
+
+
+def sawtooth_wave(t: np.ndarray, freq: float = 1.0,
+                  amp: float = 1.0) -> np.ndarray:
+    """Sawtooth wave at the given frequency."""
+    period = 1.0 / freq
+    phase = np.mod(t, period) / period
+    return amp * (2 * phase - 1)
