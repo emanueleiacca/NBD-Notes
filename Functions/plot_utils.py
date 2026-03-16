@@ -289,10 +289,12 @@ def plot_time_and_frequency(t, x, freqs, X,
 
 def plot_spectrogram(times, freqs, S, title: str = "Spectrogram",
                      max_freq: Optional[float] = None,
-                     figsize: Tuple[float, float] = (10, 4)) -> Axes:
+                     figsize: Tuple[float, float] = (10, 4),
+                     ax: Optional[Axes] = None) -> Axes:
     """Plot a spectrogram (magnitude STFT) as a heatmap."""
     apply_style()
-    fig, ax = plt.subplots(figsize=figsize)
+    if ax is None:
+        fig, ax = plt.subplots(figsize=figsize)
     S_dB = 20 * np.log10(S + 1e-12)  # convert to dB
 
     if max_freq is not None:
